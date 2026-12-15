@@ -1,4 +1,4 @@
-# Lab 183 - Gerenciando Armazenamento
+# Lab 20 - Lab 183 - Gerenciando Armazenamento
 
 Documentação do laboratório prático **Gerenciando Armazenamento**, realizado durante o programa **AWS re/Start** em parceria com a **Escola da Nuvem**.
 
