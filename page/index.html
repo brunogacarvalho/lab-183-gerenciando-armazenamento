@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lab 183 - Gerenciando Armazenamento</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <span class="lab-tag">AWS re/Start - Escola da Nuvem | Lab 183</span>
+      <h1>Gerenciando Armazenamento</h1>
+      <p class="subtitle">Automação de snapshots do Amazon EBS via AWS CLI, cron e Python (política de retenção), além de sincronização e recuperação de arquivos excluídos com Amazon S3 Versioning.</p>
+    </div>
+  </header>
+<br>
+  <main class="container">
+    <section>
+      <h2>Objetivo</h2>
+      <p>Automatizar a criação e a retenção de snapshots de volumes Amazon EBS utilizando AWS CLI, cron e Python, além de sincronizar arquivos de uma instância EC2 com um bucket Amazon S3 versionado para restaurar objetos excluídos.</p>
+    </section>
+
+    <section>
+      <h2>Serviços AWS Utilizados</h2>
+      <div class="services-grid">
+        <div class="service-card">
+          <h3>Amazon EBS</h3>
+          <p>Snapshots automatizados do volume raiz da instância <code>Processor</code> com retenção controlada.</p>
+        </div>
+        <div class="service-card">
+          <h3>Amazon S3</h3>
+          <p>Bucket <code>bruno-edn-15-12-26</code> com versionamento habilitado para proteção contra exclusões.</p>
+        </div>
+        <div class="service-card">
+          <h3>AWS IAM</h3>
+          <p>Associação da role <code>S3BucketAccessRole</code> à instância <code>Processor</code> sem uso de chaves estáticas.</p>
+        </div>
+        <div class="service-card">
+          <h3>AWS CLI e Cron</h3>
+          <p>Automação de backup no Linux (<code>crontab</code>) e limpeza de snapshots antigos via Python 3.8.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Arquitetura e Fluxo de Automação</h2>
+      <ul>
+        <li><strong>Backup agendado e retenção:</strong> A instância <code>Command Host</code> agenda snapshots recorrentes do volume da <code>Processor</code> via <code>cron</code> e executa o script <code>snapshotter_v2.py</code> para preservar apenas os 2 snapshots mais recentes.</li>
+        <li><strong>Permissão baseada em Role:</strong> A instância <code>Processor</code> recebe a IAM Role <code>S3BucketAccessRole</code>, autenticando-se de forma temporária e segura junto ao Amazon S3.</li>
+        <li><strong>Sincronização e recuperação versionada:</strong> O comando <code>aws s3 sync</code> mantém o diretório local espelhado no S3, enquanto o <em>S3 Versioning</em> permite resgatar versões apagadas pelo seu <code>VersionId</code>.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Configurações Importantes</h2>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Recurso</th>
+              <th>Identificador / Comando</th>
+              <th>Configuração Aplicada</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>IAM Role</td>
+              <td><code>S3BucketAccessRole</code></td>
+              <td>Anexada à instância <code>Processor</code> para acesso ao bucket S3</td>
+            </tr>
+            <tr>
+              <td>Agendamento Cron</td>
+              <td><code>* * * * * aws ec2 create-snapshot</code></td>
+              <td>Geração automática de snapshots com saída registrada em <code>/tmp/cronlog</code></td>
+            </tr>
+            <tr>
+              <td>Script de Retenção</td>
+              <td><code>python3.8 snapshotter_v2.py</code></td>
+              <td>Exclusão de snapshots antigos mantendo apenas os 2 mais recentes</td>
+            </tr>
+            <tr>
+              <td>S3 Versioning</td>
+              <td><code>put-bucket-versioning</code></td>
+              <td>Status <code>Enabled</code> e restauração de <code>file1.txt</code> via <code>get-object --version-id</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Etapas Realizadas e Resultados</h2>
+      <ol>
+        <li><strong>Preparação de Bucket e IAM Role:</strong> Criação do bucket S3 e associação da <code>S3BucketAccessRole</code> à instância <code>Processor</code>.</li>
+        <li><strong>Snapshot Inicial e Cron:</strong> Parada da instância para snapshot consistente, reinício, agendamento via <code>crontab</code> e limpeza com <code>snapshotter_v2.py</code>.</li>
+        <li><strong>Sincronização com S3:</strong> Ativação do versionamento no bucket e envio dos arquivos descompactados usando <code>aws s3 sync</code>.</li>
+        <li><strong>Recuperação de Arquivo Excluído:</strong> Exclusão de <code>file1.txt</code> com <code>--delete</code>, consulta do <code>VersionId</code> histórico e restauração completa.</li>
+      </ol>
+    </section>
+
+    <section class="flashcards-section">
+      <h2>Flashcards de Revisão</h2>
+      <div class="flashcard-box">
+        <div class="flashcard-counter" id="card-counter">Cartão 1 de 8</div>
+        <div class="flashcard-question" id="card-question"></div>
+        <div class="flashcard-answer" id="card-answer"></div>
+        <div class="flashcard-controls">
+          <button type="button" id="prev-btn">Anterior</button>
+          <button type="button" class="primary-btn" id="toggle-btn">Mostrar resposta</button>
+          <button type="button" id="next-btn">Próximo</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>Documentação técnica desenvolvida por <strong>Bruno Carvalho</strong> - Programa AWS re/Start (Escola da Nuvem).</p>
+      <p><a href="https://github.com/brunogacarvalho/lab-183-gerenciando-armazenamento" target="_blank" rel="noopener">Repositório no GitHub</a> | <a href="https://brunogacarvalho.github.io/aws-indice-labs/" target="_blank" rel="noopener">Catálogo de Laboratórios</a></p>
+    </div>
+  </footer>
+
+  <script>
+    const flashcards = [
+      {
+        q: "Por que associar uma IAM Role a uma instância EC2 em vez de configurar chaves de acesso (Access Key) diretamente no servidor?",
+        a: "Porque a IAM Role fornece credenciais temporárias rotacionadas automaticamente pela AWS, evitando o risco de exposição ou vazamento de chaves fixas dentro da instância."
+      },
+      {
+        q: "Qual é a função do utilitário cron no Linux durante este laboratório?",
+        a: "Automatizar a execução recorrente de comandos em intervalos definidos, como criar snapshots do volume EBS a cada minuto sem intervenção manual."
+      },
+      {
+        q: "Por que parar a instância EC2 antes de tirar o primeiro snapshot do volume raiz?",
+        a: "Para garantir a consistência dos dados em disco, evitando que gravações pendentes em memória fiquem ausentes ou corrompidas no snapshot."
+      },
+      {
+        q: "O que o parâmetro --delete faz no comando aws s3 sync?",
+        a: "Remove no bucket S3 de destino os arquivos que foram excluídos do diretório local de origem, mantendo ambos exatamente espelhados."
+      },
+      {
+        q: "Como o versionamento do Amazon S3 protege contra exclusões feitas com aws s3 sync --delete?",
+        a: "Em vez de apagar o objeto permanentemente, o S3 insere um marcador de exclusão (Delete Marker) e preserva todas as versões anteriores identificadas por um VersionId."
+      },
+      {
+        q: "Qual comando da AWS CLI lista todas as versões históricas e marcadores de exclusão de um objeto no S3?",
+        a: "O comando aws s3api list-object-versions --bucket NOME-DO-BUCKET --prefix CAMINHO-DO-ARQUIVO."
+      },
+      {
+        q: "Como restaurar uma versão específica de um arquivo armazenado em um bucket S3 versionado?",
+        a: "Baixando a versão desejada com aws s3api get-object usando o parâmetro --version-id correspondente e sincronizando novamente com o bucket."
+      },
+      {
+        q: "Por que combinar agendamentos de criação de snapshots com um script de retenção como o snapshotter_v2.py?",
+        a: "Para automatizar os backups contínuos sem acumular dezenas de snapshots obsoletos, controlando os custos de armazenamento."
+      }
+    ];
+
+    let currentIndex = 0;
+    const counterEl = document.getElementById("card-counter");
+    const questionEl = document.getElementById("card-question");
+    const answerEl = document.getElementById("card-answer");
+    const toggleBtn = document.getElementById("toggle-btn");
+
+    function renderCard() {
+      const card = flashcards[currentIndex];
+      counterEl.textContent = `Cartão ${currentIndex + 1} de ${flashcards.length}`;
+      questionEl.textContent = card.q;
+      answerEl.textContent = card.a;
+      answerEl.classList.remove("visible");
+      toggleBtn.textContent = "Mostrar resposta";
+    }
+
+    toggleBtn.addEventListener("click", () => {
+      const isVisible = answerEl.classList.toggle("visible");
+      toggleBtn.textContent = isVisible ? "Ocultar resposta" : "Mostrar resposta";
+    });
+
+    document.getElementById("prev-btn").addEventListener("click", () => {
+      currentIndex = (currentIndex - 1 + flashcards.length) % flashcards.length;
+      renderCard();
+    });
+
+    document.getElementById("next-btn").addEventListener("click", () => {
+      currentIndex = (currentIndex + 1) % flashcards.length;
+      renderCard();
+    });
+
+    renderCard();
+  </script>
+</body>
+</html>
